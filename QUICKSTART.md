@@ -36,7 +36,7 @@ Download all 3,099 frames of XKCD 1190 "Time" comic. The files must be:
 ### 3. Install MicroPython on Inky Frame
 
 1. Download firmware from [Pimoroni GitHub](https://github.com/pimoroni/pimoroni-pico/releases)
-   - Look for: "Inky Frame 7.3" Pico 2W" UF2 file
+   - Look for: "Inky Frame 7.3" Pico 2W UF2 file
 
 2. Put Inky Frame in bootloader mode:
    - Hold **BOOTSEL** button

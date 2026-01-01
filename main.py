@@ -118,7 +118,7 @@ class XKCDTimeDisplay:
     def run(self):
         """Main loop to display images sequentially."""
         print("XKCD 1190 Time Display Starting...")
-        print(f"Update interval: {UPDATE_INTERVAL} seconds (20 minutes)")
+        print(f"Update interval: {UPDATE_INTERVAL} seconds ({UPDATE_INTERVAL//60} minutes)")
         
         # Check SD card
         if not self.check_sd_card():
@@ -144,7 +144,7 @@ class XKCDTimeDisplay:
                         print("Reached end of sequence, looping back to image 1")
                         self.current_index = 1
                     
-                    # Sleep for 20 minutes
+                    # Sleep until next update
                     print(f"Next update in {UPDATE_INTERVAL} seconds...")
                     time.sleep(UPDATE_INTERVAL)
                 else:
