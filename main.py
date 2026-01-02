@@ -16,6 +16,37 @@ import machine
 from picographics import PicoGraphics, DISPLAY_INKY_FRAME_7 as DISPLAY
 from jpegdec import JPEG
 
+# Try different methods to get SD card support
+SDCARD_METHOD = None
+
+# Method 1: Try inky_helper (common in Pimoroni examples)
+try:
+    import inky_helper as ih
+    SDCARD_METHOD = "inky_helper"
+    print("Found inky_helper module")
+except ImportError:
+    pass
+
+# Method 2: Try inky_frame module
+if not SDCARD_METHOD:
+    try:
+        import inky_frame
+        import sdcard  # Also need sdcard module for manual mount
+        SDCARD_METHOD = "inky_frame"
+        print("Found inky_frame module")
+    except ImportError:
+        pass
+
+# Method 3: Fall back to manual sdcard
+if not SDCARD_METHOD:
+    try:
+        import sdcard
+        SDCARD_METHOD = "manual"
+        print("Using manual sdcard module")
+    except ImportError:
+        print("ERROR: No SD card module available!")
+        SDCARD_METHOD = None
+
 # Configuration
 IMAGE_PREFIX = "time"
 IMAGE_EXTENSION = ".jpg"
@@ -23,6 +54,89 @@ TOTAL_IMAGES = 3099
 UPDATE_INTERVAL = 1200  # 20 minutes in seconds (20 * 60)
 SD_PATH = "/sd"
 STATE_FILE = "/state.txt"  # Store current index in flash
+
+# Inky Frame 7.3" SD card SPI pins
+SD_SPI_SCK = 18
+SD_SPI_MOSI = 19
+SD_SPI_MISO = 16
+SD_CS = 22
+
+def mount_sd_card():
+    """Mount the SD card on the Inky Frame."""
+    try:
+        # Check if already mounted
+        if "sd" in os.listdir('/'):
+            print("SD card already mounted")
+            return True
+
+        print(f"Attempting SD card mount using: {SDCARD_METHOD}")
+
+        if SDCARD_METHOD == "inky_helper":
+            # inky_helper typically auto-mounts or provides mount function
+            if hasattr(ih, 'sd'):
+                print("SD card available via inky_helper")
+            elif hasattr(ih, 'mount_sd'):
+                ih.mount_sd()
+            # Check what's available in inky_helper
+            print(f"inky_helper contents: {dir(ih)}")
+
+        elif SDCARD_METHOD == "inky_frame":
+            # inky_frame found but no sdcard - use manual mount with correct pins
+            print("Using manual SD mount (inky_frame has no sdcard)")
+
+            # Small delay to let hardware settle
+            time.sleep(0.3)
+
+            # Initialize SPI for SD card
+            print("Initializing SPI...")
+            sd_spi = machine.SPI(0,
+                                baudrate=1000000,
+                                sck=machine.Pin(18, machine.Pin.OUT),
+                                mosi=machine.Pin(19, machine.Pin.OUT),
+                                miso=machine.Pin(16, machine.Pin.OUT))
+            cs_pin = machine.Pin(22, machine.Pin.OUT)
+
+            print("Creating SDCard object...")
+            sd = sdcard.SDCard(sd_spi, cs_pin)
+
+            print("Mounting...")
+            os.mount(sd, SD_PATH)
+
+        elif SDCARD_METHOD == "manual":
+            # Manual SPI initialization - try different pin configs
+            print("Trying SPI0 configuration...")
+            try:
+                spi = machine.SPI(0, baudrate=1000000,
+                                 sck=machine.Pin(SD_SPI_SCK),
+                                 mosi=machine.Pin(SD_SPI_MOSI),
+                                 miso=machine.Pin(SD_SPI_MISO))
+                sd = sdcard.SDCard(spi, machine.Pin(SD_CS))
+                os.mount(sd, SD_PATH)
+            except Exception as e1:
+                print(f"SPI0 failed: {e1}")
+                # Try SPI1 with different pins
+                print("Trying SPI1 configuration...")
+                spi = machine.SPI(1, baudrate=1000000,
+                                 sck=machine.Pin(10),
+                                 mosi=machine.Pin(11),
+                                 miso=machine.Pin(12))
+                sd = sdcard.SDCard(spi, machine.Pin(15))
+                os.mount(sd, SD_PATH)
+        else:
+            print("No SD card method available!")
+            return False
+
+        # Verify mount worked
+        if "sd" in os.listdir('/'):
+            print("SD card mounted successfully")
+            return True
+        else:
+            print("Mount appeared to succeed but /sd not found")
+            return False
+
+    except Exception as e:
+        print(f"Failed to mount SD card: {e}")
+        return False
 
 class XKCDTimeDisplay:
     def __init__(self):
@@ -96,8 +210,10 @@ class XKCDTimeDisplay:
     def check_sd_card(self):
         """Check if SD card is mounted and contains images."""
         try:
-            # Check if SD path exists
-            if SD_PATH not in os.listdir('/'):
+            # Check if SD path exists (listdir returns names without leading slash)
+            root_contents = os.listdir('/')
+            print(f"Root directory contents: {root_contents}")
+            if "sd" not in root_contents:
                 print(f"SD card not mounted at {SD_PATH}")
                 return False
             
@@ -119,7 +235,13 @@ class XKCDTimeDisplay:
         """Main loop to display images sequentially."""
         print("XKCD 1190 Time Display Starting...")
         print(f"Update interval: {UPDATE_INTERVAL} seconds ({UPDATE_INTERVAL//60} minutes)")
-        
+
+        # Mount SD card
+        if not mount_sd_card():
+            self.display_error_message("Failed to mount SD card")
+            print("Please ensure SD card is inserted and formatted as FAT32")
+            return
+
         # Check SD card
         if not self.check_sd_card():
             self.display_error_message("SD card not found or no images")
