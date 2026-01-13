@@ -1,5 +1,32 @@
-# Object file
-*.o
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.env
 
-# Ada Library Information
-*.ali
+# MicroPython
+*.mpy
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# State files
+state.txt
+
+# Images (users should provide their own)
+*.jpg
+*.jpeg
+*.png
+*.gif
